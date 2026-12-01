@@ -21,7 +21,9 @@ label{font-size:13px;color:#cbd5e1}input{vertical-align:middle}
 </header>
 <main>
 <div class="controls">
-<button id="start">เปิดกล้องและเริ่ม</button><button id="stop" disabled>ปิดกล้อง</button>
+<button id="start">เปิดกล้องและเริ่ม</button>
+<button id="stop" disabled>ปิดกล้อง</button>
+<button id="switchCamera" disabled>สลับเป็นกล้องหลัง</button>
 <label><input type="checkbox" id="showPoints"> แสดงจุดข้อต่อ</label>
 <label><input type="checkbox" id="showOutfit" checked> แสดงชุดไทย</label>
 </div>
@@ -40,9 +42,11 @@ import { PoseLandmarker, FilesetResolver } from
 
 const video=document.querySelector("#video"), canvas=document.querySelector("#overlay"), ctx=canvas.getContext("2d");
 const statusEl=document.querySelector("#status"), startBtn=document.querySelector("#start"), stopBtn=document.querySelector("#stop");
+ const switchBtn=document.querySelector("#switchCamera");
 const showPoints=document.querySelector("#showPoints"), showOutfit=document.querySelector("#showOutfit");
 const outfit=new Image(); outfit.src="./assets/thai_male_gold.png";
 let landmarker=null,stream=null,running=false,raf=0;
+let currentFacingMode="user";
 
 async function loadPose(){
  statusEl.textContent="กำลังโหลดระบบตรวจจับร่างกาย...";
@@ -90,12 +94,51 @@ function render(){
 }
 async function start(){
  try{startBtn.disabled=true;if(!landmarker)await loadPose();
-  stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:"user",width:{ideal:1280},height:{ideal:720}}});
-  video.srcObject=stream;await video.play();running=true;stopBtn.disabled=false;render();
+  stream=await navigator.mediaDevices.getUserMedia({
+ audio:false,
+ video:{
+  facingMode:{ideal:currentFacingMode},
+  width:{ideal:1280},
+  height:{ideal:720}
+ }
+});
+ video.srcObject=stream;
+await video.play();
+running=true;
+stopBtn.disabled=false;
+switchBtn.disabled=false;
+switchBtn.textContent=currentFacingMode==="user"?"สลับเป็นกล้องหลัง":"สลับเป็นกล้องหน้า";
+render();
  }catch(e){statusEl.textContent="เปิดกล้องไม่สำเร็จ: "+e.message+" — อนุญาตสิทธิ์กล้องและเปิดผ่าน localhost หรือ HTTPS";startBtn.disabled=false;}
 }
-function stop(){running=false;cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;
- ctx.clearRect(0,0,canvas.width,canvas.height);stopBtn.disabled=true;startBtn.disabled=false;statusEl.textContent="ปิดกล้องแล้ว";}
-startBtn.addEventListener("click",start);stopBtn.addEventListener("click",stop);window.addEventListener("beforeunload",stop);
+function stop(){
+ running=false;
+ cancelAnimationFrame(raf);
+
+ if(stream){
+  stream.getTracks().forEach(t=>t.stop());
+ }
+
+ stream=null;
+ video.srcObject=null;
+
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+
+ stopBtn.disabled=true;
+ switchBtn.disabled=true;
+ startBtn.disabled=false;
+
+ statusEl.textContent="ปิดกล้องแล้ว";
+}
+async function switchCamera(){
+ currentFacingMode=currentFacingMode==="user"?"environment":"user";
+ stop();
+ await start();
+}
+
+startBtn.addEventListener("click",start);
+stopBtn.addEventListener("click",stop);
+switchBtn.addEventListener("click",switchCamera);
+window.addEventListener("beforeunload",stop);
 </script>
 </body></html>
